@@ -1,0 +1,1520 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, minimum-scale=1, maximum-scale=1">
+    <title>Симфония будущего</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Using Roboto as a close alternative to Google Sans -->
+    <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;700&display=swap" rel="stylesheet">
+    <script src="https://cdn.plot.ly/plotly-latest.min.js"></script>
+    <style>
+        body {
+            font-family: 'Roboto', sans-serif; /* Changed to Roboto */
+            background-color: #f3f4f6; /* bg-gray-100 */
+            color: #1f2937; /* text-gray-900 */
+            -webkit-font-smoothing: antialiased;
+            -moz-osx-font-smoothing: grayscale;
+        }
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 1.5rem; /* p-4 sm:p-6 lg:p-8 */
+        }
+        .header-card, .section-card {
+            background-color: #ffffff;
+            border-radius: 0.75rem; /* rounded-xl */
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06); /* shadow-md */
+            padding: 1.5rem; /* p-6 */
+        }
+        /* Custom styles for Plotly chart container */
+        #priceChart {
+            width: 100%;
+            height: 650px; /* Increased height for the chart */
+            border-radius: 0.75rem;
+            box-shadow: 0 2px 4px -1px rgba(0, 0, 0, 0.06), 0 1px 2px -1px rgba(0, 0, 0, 0.04);
+            margin-top: 1rem;
+            transition: all 0.3s ease-in-out; /* Smooth transition for fullscreen */
+        }
+
+        /* Styles for the new fullscreen container */
+        #chartFullscreenContainer {
+            position: relative; /* Essential for positioning the fullscreen button inside */
+            height: auto; /* Allow content to define height when not fullscreen */
+            transition: all 0.3s ease-in-out; /* Smooth transition for fullscreen */
+            /* Add shadow and border for general section card appearance */
+            background-color: #ffffff;
+            border-radius: 0.75rem;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+            padding: 1.5rem;
+        }
+
+        /* Fullscreen styles for the chart container */
+        #chartFullscreenContainer.fullscreen-active {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            z-index: 1000; /* Ensure it's above other content */
+            background-color: #ffffff; /* White background in fullscreen */
+            border-radius: 0; /* No rounded corners in fullscreen */
+            margin: 0; /* No margin in fullscreen */
+            padding: 1rem; /* Padding for content in fullscreen */
+            box-shadow: none;
+            display: flex; /* Use flexbox to organize content in fullscreen */
+            flex-direction: column;
+            justify-content: flex-start;
+            align-items: center;
+        }
+        /* Adjust chart itself within the fullscreen container */
+        #chartFullscreenContainer.fullscreen-active #priceChart {
+            flex-grow: 1; /* Allow chart to take available height */
+            width: 100%;
+            height: auto; /* Let flexbox control height */
+            margin-top: 0.5rem; /* Small margin below controls */
+            border-radius: 0; /* No border radius when chart container is fullscreen */
+            box-shadow: none; /* No shadow when chart container is fullscreen */
+        }
+        /* Adjust chart controls when in fullscreen */
+        #chartFullscreenContainer.fullscreen-active .chart-controls-wrapper {
+            width: 100%; /* Ensure controls take full width */
+            padding: 0.5rem 1rem; /* Adjust padding for controls */
+            background-color: #f9fafb; /* Light background for controls */
+            border-bottom: 1px solid #e5e7eb;
+            border-radius: 0; /* No border radius when chart container is fullscreen */
+            position: relative; /* To contain fullscreen button */
+        }
+        #chartFullscreenContainer.fullscreen-active .chart-controls-container {
+             width: 100%;
+             margin-top: 0;
+             padding: 0.5rem 0; /* Adjust padding */
+             border: none; /* Remove border from nested container */
+             border-radius: 0;
+        }
+
+        /* Styles for the compact controls */
+        .chart-controls-container {
+            background-color: #f9fafb; /* bg-gray-50 */
+            border-radius: 0.5rem;
+            padding: 1rem;
+            margin-top: 1rem;
+            border: 1px solid #e5e7eb; /* border-gray-200 */
+        }
+        .control-group {
+            display: flex;
+            align-items: center;
+            padding: 0.5rem 0;
+            border-bottom: 1px dashed #e5e7eb;
+            min-width: 350px; /* Минимальная ширина блока для предотвращения сжатия; подберите значение (например, 280-350px) так, чтобы блоки не сжимались, а grid переключался строго */
+            box-sizing: border-box; /* Учитывать padding/border в ширине */
+        }
+        .control-group:last-child {
+            border-bottom: none;
+        }
+        .control-label {
+            font-size: 0.875rem; /* text-sm */
+            color: #4b5563; /* text-gray-700 */
+            white-space: nowrap; /* Prevent text wrapping */
+            flex-grow: 1; /* Allow label to take available space */
+            /* Removed margin-left: 0.5rem; as margin-right on toggle-switch now handles spacing */
+        }
+        .control-input {
+            padding: 0.25rem;
+            border-radius: 0.25rem;
+            border: 1px solid #d1d5db; /* border-gray-300 */
+            font-size: 0.875rem;
+            background-color: #ffffff;
+            cursor: pointer;
+            box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05); /* Added slight shadow from image */
+            margin-right: 0.5rem; /* Space between inputs */
+        }
+        /* Specific styling for select inputs to match image more closely */
+        .control-input.select-style {
+            appearance: none; /* Remove default browser arrow */
+            background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none'%3e%3cpath d='M7 7l3-3 3 3m0 6l-3 3-3-3' stroke='%234B5563' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3e%3c/svg%3e"); /* Custom arrow */
+            background-repeat: no-repeat;
+            background-position: right 0.5rem center;
+            background-size: 1.5em; /* Adjust arrow size */
+            padding-right: 2rem; /* Make space for the custom arrow */
+        }
+        .control-input.color-picker {
+            padding: 0; /* Remove padding from color input to make it square */
+            width: 2.5rem; /* Fixed width for color picker */
+            height: 2.5rem; /* Fixed height for color picker */
+            border: 1px solid #d1d5db;
+            border-radius: 0.25rem;
+            overflow: hidden; /* Hide default color picker border */
+        }
+        .toggle-switch {
+            position: relative;
+            display: inline-block;
+            width: 38px;
+            height: 22px;
+            /* Add margin-right to create space between toggle and label */
+            margin-right: 0.5rem;
+        }
+        .toggle-switch input {
+            opacity: 0;
+            width: 0;
+            height: 0;
+        }
+        .slider {
+            position: absolute;
+            cursor: pointer;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-color: #CCCCCC; /* Default/off state color for all toggles */
+            -webkit-transition: .4s;
+            transition: .4s;
+            border-radius: 34px;
+        }
+        .slider:before {
+            position: absolute;
+            content: "";
+            height: 16px;
+            width: 16px;
+            left: 3px;
+            bottom: 3px;
+            background-color: white;
+            -webkit-transition: .4s;
+            transition: .4s;
+            border-radius: 50%;
+        }
+        /* Specific color for visibility toggles when checked */
+        input[id^="visibility-"]:checked + .slider {
+            background-color: #99CC99; /* Green for active state */
+        }
+        input[id^="visibility-"]:focus + .slider {
+            box-shadow: 0 0 1px #99CC99; /* Green for focus */
+        }
+
+        /* Specific color for chart type toggle (always #CCCCCC) */
+        input#chartTypeToggle:checked + .slider {
+            background-color: #CCCCCC; /* Always grey when checked */
+        }
+        input#chartTypeToggle:focus + .slider {
+            box-shadow: 0 0 1px #CCCCCC; /* Grey for focus */
+        }
+
+        input:checked + .slider:before {
+            -webkit-transform: translateX(16px);
+            -ms-transform: translateX(16px);
+            transform: translateX(16px);
+        }
+        /* Custom CSS for Plotly tooltip */
+        /* Additional CSS for tooltip text to make it more compact */
+        .hoverlayer .hovertext text {
+            font-size: 11px !important; /* Reduce font size for compactness */
+            color: white !important; /* tooltip text is always white */
+        }
+        .hoverlayer .hovertext .annotation-text {
+            line-height: 1.1 !important; /* Reduce line height for compactness */
+        }
+
+        /* Gray message styles */
+        .message-gray {
+            color: #6b7280; /* text-gray-500 */
+        }
+
+        /* Styles for collapsible section */
+        .collapsible-header {
+            display: flex;
+            align-items: center; /* Align items vertically */
+            justify-content: space-between; /* Push title and icon to ends */
+            cursor: pointer;
+            padding-bottom: 0.75rem;
+            border-bottom: 1px dashed #e5e7eb;
+            margin-bottom: 0.75rem;
+        }
+        .collapsible-header:hover {
+            color: #374151; /* text-gray-700 on hover */
+        }
+        .collapsible-content {
+            overflow: hidden;
+            transition: max-height 0.3s ease-out; /* Smooth transition for expand/collapse */
+            max-height: 0; /* Hidden by default */
+        }
+        .collapsible-content.expanded {
+            max-height: 1000px; /* Adjust as needed to fit content */
+        }
+        .collapsible-icon {
+            transition: transform 0.3s ease-out;
+            transform: rotate(0deg); /* Default state: right-pointing */
+            /* Removed margin-left as justify-content handles spacing */
+        }
+        .collapsible-icon.rotated {
+            transform: rotate(90deg); /* Rotated state: down-pointing */
+            /* Removed margin-left as justify-content handles spacing */
+        }
+        /* Styles for the fullscreen icon button */
+        .fullscreen-button {
+            background: none;
+            border: none;
+            outline: none; /* Remove outline on focus */
+            cursor: pointer;
+            padding: 0.5rem; /* Add some padding for clickability */
+            border-radius: 0.375rem; /* rounded-md */
+            transition: background-color 0.2s;
+            color: #6b7280; /* text-gray-500 for a grey icon */
+            position: absolute; /* Position relative to the topChartControls container */
+            top: 0; /* Aligned to the top edge of topChartControls */
+            right: 0; /* Aligned to the right edge of topChartControls */
+            z-index: 10; /* Ensure it's above other elements in the controls */
+        }
+        .fullscreen-button:hover {
+            background-color: #e5e7eb; /* bg-gray-200 */
+        }
+        .fullscreen-button svg {
+            width: 1.5rem; /* w-6 */
+            height: 1.5rem; /* h-6 */
+            fill: currentColor; /* Use current color for fill */
+        }
+
+        /* Specific adjustments for fullscreen mode */
+        #chartFullscreenContainer.fullscreen-active #topChartControls {
+            /* Keep it flex, justify-content: space-between, align-items: center */
+            padding: 0.75rem 1rem; /* Adjusted vertical padding to align items and left/right indent */
+            background-color: #ffffff; /* Ensure white background for the bar */
+            box-shadow: 0 2px 4px -1px rgba(0, 0, 0, 0.06); /* Add subtle shadow */
+            border-radius: 0; /* No rounded corners */
+        }
+
+        /* Reset fullscreen button positioning for flex flow within topChartControls when active */
+        #chartFullscreenContainer.fullscreen-active #topChartControls .fullscreen-button {
+            position: static; /* Override absolute positioning */
+            margin-left: auto; /* Push it to the right within the flex container */
+            padding: 0; /* Remove padding as parent now has padding */
+            top: auto; /* Reset top */
+            right: auto; /* Reset z-index */
+            z-index: auto; /* Reset z-index */
+        }
+
+        /* Hide the chart title when in fullscreen */
+        #chartFullscreenContainer.fullscreen-active #chartTitle {
+            display: none;
+        /* Hide the line settings control container in fullscreen */
+        #chartFullscreenContainer.fullscreen-active #chartControls {
+            display: none;
+        }
+        .overflow-x-auto {
+            -webkit-overflow-scrolling: touch;
+        }
+        .legendtext {
+            text-align: center; /* Горизонтальное выравнивание текста легенды по центру (относительно иконки) */
+        }
+    </style>
+</head>
+<body class="bg-gray-100 text-gray-900 antialiased">
+    <div class="container mx-auto p-4 sm:p-6 lg:p-8">
+        <header class="text-center py-6 mb-8 header-card" style="display: flex; flex-direction: column; align-items: center;">
+            <svg width="200" height="100" viewBox="0 0 522.3 152.7" xmlns="http://www.w3.org/2000/svg" xml:space="preserve" style="enable-background:new 0 0 522.3 152.7;">
+                <style type="text/css">
+                    .st0{fill:#FFFFFF;}
+                    .st1{fill:none;stroke:#989998;stroke-miterlimit:10;}
+                    .st2{fill:#201600;}
+                </style>
+                <g>
+                    <line class="st1" x1="6.5" y1="76.6" x2="129" y2="76.6"/>
+                    <path class="st1" d="M261.1,76.6l-28.8-30.2c0,0-14.6-15.4-34.9-9.4c-24,7.1-26.6,24.5-40.3,31.8c-14.8,7.9-28.1,7.8-28.1,7.8"/>
+                    <path class="st1" d="M261.1,76.6l-26.7-34c0,0-16.7-22.5-41.1-14.4c-23.8,7.9-26.7,24-41.9,32.4c-12.9,7.1-25.5,6.7-25.5,6.7H56.3"/>
+                    <path class="st1" d="M261.1,76.6l-28.7-43c0,0-15.5-25.3-43.8-14.7c-23.5,8.7-28.9,23.9-44.1,32.3c-12.9,7.1-26.2,7-26.2,7H86"/>
+                    <path class="st1" d="M196.5,6.9c-4,0.1-8.3,0.8-12.9,2.6c-23.5,8.7-28.9,23.9-44.1,32.3c-12.9,7.1-26.2,7-26.2,7h-9"/>
+                    <line class="st1" x1="515.6" y1="76.6" x2="393.1" y2="76.6"/>
+                    <path class="st1" d="M261.1,76.6l28.8-30.2c0,0,14.6-15.4,34.9-9.4c24,7.1,26.6,24.5,40.3,31.8c14.8,7.9,28.1,7.8,28.1,7.8"/>
+                    <path class="st1" d="M261.1,76.6l26.7-34c0,0,16.7-22.5,41.1-14.4c23.8,7.9,26.7,24,41.9,32.4c12.9,7.1,25.5,6.7,25.5,6.7h69.5"/>
+                    <path class="st1" d="M261.1,76.6l28.7-43c0,0,15.5-25.3,43.8-14.8c23.5,8.7,28.9,23.9,44.1,32.3c12.9,7.1,26.2,7,26.2,7h32.2"/>
+                    <path class="st1" d="M325.6,6.9c4,0.1,8.3,0.8,12.9,2.6c23.5,8.7,28.9,23.9,44.1,32.3c12.9,7.1,26.2,7,26.2,7h9"/>
+                    <line class="st1" x1="6.5" y1="76.6" x2="129" y2="76.6"/>
+                    <path class="st1" d="M261.1,76.6l-28.8,30.2c0,0-14.6,15.4-34.9,9.4c-24-7.1-26.6-24.5-40.3-31.8c-14.8-7.9-28.1-7.8-28.1-7.8"/>
+                    <path class="st1" d="M261.1,76.6l-26.7,34c0,0-16.7,22.5-41.1,14.4c-23.8-7.9-26.7-24-41.9-32.4c-12.9-7.1-25.5-6.7-25.5-6.7H56.3"/>
+                    <path class="st1" d="M261.1,76.6l-28.7,43c0,0-15.5,25.2-43.8,14.7c-23.5-8.7-28.9-23.9-44.1-32.3c-12.9-7.1-26.2-7-26.2-7H86"/>
+                    <path class="st1" d="M196.5,146.2c-4-0.1-8.3-0.8-12.9-2.6c-23.5-8.7-28.9-23.9-44.1-32.3c-12.9-7.1-26.2-7-26.2-7h-9"/>
+                    <line class="st1" x1="515.6" y1="76.6" x2="393.1" y2="76.6"/>
+                    <path class="st1" d="M261.1,76.6l28.8,30.2c0,0,14.6,15.4,34.9,9.4c24-7.1,26.6-24.5,40.3-31.8c14.8-7.9,28.1-7.8,28.1-7.8"/>
+                    <path class="st1" d="M261.1,76.6l26.7,34c0,0,16.7,22.5,41.1,14.4c23.8-7.9,26.7-24,41.9-32.4c12.9-7.1,25.5-6.7,25.5-6.7h69.5"/>
+                    <path class="st1" d="M261.1,76.6l28.7,43c0,0,15.5,25.3,43.8,14.8c23.5-8.7,28.9-23.9,44.1-32.3c12.9-7.1,26.2-7,26.2-7h32.2"/>
+                    <path class="st1" d="M325.6,146.2c4-0.1,8.3-0.8,12.9-2.6c23.5-8.7,28.9-23.9,44.1-32.3c12.9-7.1,26.2-7,26.2-7h9"/>
+                    <path class="st2" d="M262.5,76.7l-20.8-18.3c0,0-28.9-30.4-56.2-7.4c-17.1,14.4-11.7,33.9-11.7,33.9s5.7,21.5,27.7,24.5
+                        C227.8,113,243.6,95,243.6,95L262.5,76.7z"/>
+                    <path class="st0" d="M259.7,76.6L242.3,63c0,0-24.2-22.6-47.1-5.5c-14.3,10.7-9.8,25.3-9.8,25.3s3.1,16.4,21.6,18.6
+                        c22,2.6,36.9-11.1,36.9-11.1L259.7,76.6z"/>
+                    <path class="st2" d="M259.7,76.7l20.8-18.3c0,0,28.9-30.4,56.2-7.4c17.1,14.4,11.7,33.9,11.7,33.9s-5.7,21.5-27.7,24.5
+                        C294.4,113,278.5,95,278.5,95L259.7,76.7z"/>
+                    <path class="st0" d="M262.5,76.6L279.8,63c0,0,24.2-22.6,47.1-5.5c14.3,10.7,9.8,25.3,9.8,25.3s-3.1,16.4-21.6,18.6
+                        c-22,2.6-36.9-11.1-36.9-11.1L262.5,76.6z"/>
+                </g>
+            </svg>
+            <h1 class="text-3xl sm:text-4xl font-bold text-gray-800">Симфония будущего</h1>
+            <p class="text-base sm:text-2xl text-gray-600 mt-2">"BTC-USDT"</p>
+            <p class="text-base sm:text-lg text-gray-600 mt-2">"Бесконечная гениальность композитора, приятного прослушивания."</p>
+        </header>
+
+        <section class="mb-8">
+            <div class="section-card">
+                <h2 class="text-xl sm:text-2xl font-semibold text-gray-800 mb-4">Последний прогноз</h2>
+                <div id="latest-prediction-content" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                    <!-- Content or message will be inserted here by JS -->
+                </div>
+            </div>
+        </section>
+
+        <!-- Removed "Статус моделей" section -->
+
+        <section class="mb-8">
+            <!-- New container for fullscreen that wraps chart and its controls -->
+            <div id="chartFullscreenContainer" class="section-card flex-grow flex flex-col items-center justify-center">
+                <!-- Header for normal mode (hidden in fullscreen) -->
+                <h2 id="chartTitle" class="text-xl sm:text-2xl font-semibold text-gray-800 mb-4">Интерактивный график истории прогнозов</h2>
+
+                <!-- Controls that are ALWAYS visible (type toggle and fullscreen button) -->
+                <div id="topChartControls" class="w-full flex justify-between items-center mb-4 relative">
+                    <div class="flex items-center space-x-2">
+                        <label for="chartTypeToggle" class="text-sm font-medium text-gray-700">Тип графика:</label>
+                        <label class="toggle-switch">
+                            <input type="checkbox" id="chartTypeToggle" checked>
+                            <span class="slider round"></span>
+                        </label>
+                        <span id="chartTypeLabel" class="text-sm text-gray-600">Линия</span>
+                    </div>
+                    <button id="fullscreenToggleBtn" class="fullscreen-button">
+                        <svg id="fullscreenIcon" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+                            <!-- Icon for enter fullscreen (four arrows pointing outwards) -->
+                            <path d="M5 5h4v2H7v2H5V5zm14 0h-4v2h2v2h2V5zM5 19h4v-2H7v-2H5v4zm14 0h-4v-2h2v-2h2v4z"></path>
+                        </svg>
+                    </button>
+                </div>
+
+                <div id="priceChart"></div>
+                <!-- Single container for chart messages -->
+                <p id="chart-message" class="message-gray font-medium mt-4 hidden text-center"></p>
+
+                <div id="chartControls" class="chart-controls-container w-full">
+                    <div class="collapsible-header" id="lineSettingsHeader">
+                        <h3 class="text-lg font-medium text-gray-700">Настройки линий графика</h3>
+                        <svg class="w-5 h-5 text-gray-500 collapsible-icon" fill="currentColor" viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg"><path fill-rule="evenodd" d="M7.293 14.707a1 1 0 010-1.414L10.586 10 7.293 6.707a1 1 0 011.414-1.414l4 4a1 1 0 010 1.414l-4 4a1 1 0 01-1.414 0z" clip-rule="evenodd"></path></svg>
+                    </div>
+                    <div id="lineSettingsContent" class="collapsible-content">
+                        <div id="lineSettings" class="grid grid-cols-1 gap-x-4 gap-y-2"> <!-- Убираем md/lg, градация через JS -->
+                            <!-- Line controls will be generated here by JS -->
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section>
+            <div class="section-card">
+                <h2 class="text-xl sm:text-2xl font-semibold text-gray-800 mb-4">История прогнозов</h2>
+                <div class="overflow-x-auto rounded-lg border border-gray-200">
+                    <table class="min-w-full divide-y divide-gray-200">
+                        <thead class="bg-gray-50">
+                            <tr>
+                                <th scope="col" class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Время OPEN</th>
+                                <!-- <th scope="col" class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Время прогноза</th> This column is removed -->
+                                <th scope="col" class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Цена OPEN</th>
+                                <th scope="col" class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Прогноз 15м</th>
+                                <th scope="col" class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Прогноз 1ч</th>
+                                <th scope="col" class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Прогноз 4ч</th>
+                                <th scope="col" class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Прогноз 1д</th>
+                                <th scope="col" class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Прогноз 1н</th>
+                                <th scope="col" class="px-4 py-3 whitespace-nowrap text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Maestro 1д</th>
+                                <th scope="col" class="px-4 py-3 whitespace-nowrap text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Maestro 4ч</th>
+                                <th scope="col" class="px-4 py-3 whitespace-nowrap text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Maestro 1ч</th>
+                                <!-- Removed "После обучения" column -->
+                            </tr>
+                        </thead>
+                        <tbody id="history-table-body" class="bg-white divide-y divide-gray-200">
+                            <!-- Content or message will be inserted here by JS -->
+                        </tbody>
+                    </table>
+                </div>
+                <!-- Pagination Controls -->
+                <div class="flex justify-center items-center mt-4 space-x-4">
+                    <button id="prevPageBtn" class="px-4 py-2 bg-gray-300 text-gray-800 rounded-md hover:bg-gray-400 disabled:opacity-50 disabled:cursor-not-allowed">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"></path></svg>
+                    </button>
+                    <span id="pageInfo" class="text-sm text-gray-700">Страница 1 из 1</span>
+                    <button id="nextPageBtn" class="px-4 py-2 bg-gray-300 text-gray-800 rounded-md hover:bg-gray-400 disabled:opacity-50 disabled:cursor-not-allowed">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path></svg>
+                    </button>
+                </div>
+            </div>
+        </section>
+    </div>
+
+    <script>
+        
+async function updateSignals() {
+    try {
+        const response = await fetch('http://localhost:5000/api/signals/latest');
+        if (!response.ok) {
+            throw new Error(`HTTP error! Status: ${response.status}`);
+        }
+        const signalData = await response.json();
+
+        const chartDiv = document.getElementById('priceChart');
+        if (!chartDiv || !chartDiv.layout) {
+            console.warn("График еще не инициализирован. Повторная попытка...");
+            return;
+        }
+
+        let mainPriceTrace = chartDiv.data.find(trace => trace.type === 'candlestick' || trace.type === 'scatter');
+
+        if (!mainPriceTrace) {
+            console.error("Не удалось найти основной трейс с данными о цене на графике.");
+            return;
+        }
+
+        const newAnnotations = [];
+        if (signalData.signals && signalData.signals.length > 0) {
+            signalData.signals.forEach(signal => {
+                // ИЗМЕНЕНИЕ: Корректировка временной метки с учетом часового пояса (-3 часа).
+                // 3 часа = 10800 секунд.
+                const adjustedTimestamp = signal.timestamp - (3 * 60 * 60);
+
+                const signalTime = new Date(adjustedTimestamp * 1000).getTime();
+                const index = mainPriceTrace.x.findIndex(d => new Date(d).getTime() === signalTime);
+
+                if (index !== -1) {
+                    let price;
+                    if (mainPriceTrace.type === 'candlestick') {
+                        // Используем close-цену для расположения
+                        price = mainPriceTrace.close[index];
+                    } else {
+                        price = mainPriceTrace.y[index];
+                    }
+
+                    // Определяем текст, цвет, y-смещение и направление стрелки
+                    let text = signal.type; // Только "BUY" или "SELL"
+                    let color = (signal.type === 'BUY') ? '#22c55e' : '#ef4444'; // Зеленый для BUY, красный для SELL
+                    let yShiftValue = (signal.type === 'BUY') ? -25 : 25; // Смещение вниз для BUY, вверх для SELL
+                    let arrowDirection = (signal.type === 'BUY') ? 'down' : 'up'; // Вертикальная стрелка
+
+                    newAnnotations.push({
+                        // ИЗМЕНЕНИЕ: Используем скорректированную временную метку для позиционирования.
+                        x: adjustedTimestamp * 1000,
+                        y: price,
+                        xref: 'x',
+                        yref: 'y',
+                        text: text,
+                        showarrow: true,
+                        arrowhead: (arrowDirection === 'up') ? 2 : 2, // Стандартная стрелка
+                        arrowsize: 1,
+                        arrowwidth: 3, // Увеличиваем толщину стрелки для видимости
+                        arrowcolor: color,
+                        yshift: yShiftValue,
+                        ax: 0,
+                        ay: (arrowDirection === 'up') ? -25 : 25, // Вертикальная стрелка. Необходима для корректного отображения
+                        font: {
+                            color: color,
+                            size: 14,
+                            weight: 'bold'
+                        },
+                        opacity: 1
+                    });
+                }
+            });
+        }
+
+        const layoutUpdate = {
+            annotations: newAnnotations
+        };
+
+        Plotly.relayout(chartDiv, layoutUpdate);
+        console.log(`Обновление сигналов: добавлено ${newAnnotations.length} сигналов.`);
+
+    } catch (error) {
+        console.error('Ошибка при загрузке сигналов:', error);
+    }
+}
+
+        // Helper function to format price into currency format (e.g., 103 378,3 USDT).
+        const formatPriceForDisplay = (price) => {
+            if (price === null || price === undefined || isNaN(price)) {
+                return 'N/A';
+            }
+            // Use toLocaleString for formatting with spaces and comma for decimals
+            return `${price.toLocaleString('ru-RU', { minimumFractionDigits: 1, maximumFractionDigits: 1 }).replace('.', ',')} USDT`;
+        };
+
+        // Helper function to format price for table (regular format with 2 decimal places).
+        const formatPrice = (price) => {
+            if (price === null || price === undefined || isNaN(price)) {
+                return 'N/A';
+            }
+            return `$${price.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+        };
+
+        // Helper function to format timestamp into readable UTC format for table.
+        const formatTimestamp = (timestamp) => {
+            if (timestamp === null || timestamp === undefined) {
+                return 'N/A';
+            }
+            const date = new Date(timestamp * 1000); // Convert seconds to milliseconds
+            return date.toLocaleString('ru-RU', {
+                year: 'numeric',
+                month: '2-digit',
+                day: '2-digit',
+                hour: '2-digit',
+                minute: '2-digit',
+                second: '2-digit',
+                hour12: false,
+                timeZone: 'UTC'
+            }) + ' UTC';
+        };
+
+        // Helper function to format timestamp for prediction horizon display
+        const formatPredictionTimestamp = (isoTimestamp) => {
+            if (isoTimestamp === null || isoTimestamp === undefined) {
+                return 'N/A';
+            }
+            const date = new Date(isoTimestamp); // Parse ISO 8601 string directly
+            return `на ${date.toLocaleString('ru-RU', {
+                day: '2-digit',
+                month: '2-digit',
+                year: 'numeric',
+                hour: '2-digit',
+                minute: '2-digit',
+                hour12: false,
+                timeZone: 'UTC'
+            })}, UTC`;
+        };
+
+        // Helper function to convert HEX color to RGBA
+        const hexToRgba = (hex, alpha) => {
+            let r = 0, g = 0, b = 0;
+            // Handle #RRGGBB or #RGB
+            if (hex.length === 7) {
+                r = parseInt(hex.slice(1, 3), 16);
+                g = parseInt(hex.slice(3, 5), 16);
+                b = parseInt(hex.slice(5, 7), 16);
+            } else if (hex.length === 4) {
+                r = parseInt(hex[1] + hex[1], 16);
+                g = parseInt(hex[2] + hex[2], 16);
+                b = parseInt(hex[3] + hex[3], 16);
+            }
+            return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+        };
+
+        // Function to update the display of the latest prediction.
+        const updateLatestPrediction = async () => {
+            const contentDiv = document.getElementById('latest-prediction-content');
+
+            contentDiv.innerHTML = '<p class="col-span-full text-center message-gray">Загрузка данных...</p>';
+
+            try {
+                const latestPredictionResponse = await fetch('/predictions/latest');
+                if (!latestPredictionResponse.ok) {
+                    throw new Error(`HTTP error! status: ${latestPredictionResponse.status}`);
+                }
+                const latestPredictionsData = await latestPredictionResponse.json();
+
+                const chartDataResponse = await fetch('/chart/data');
+                if (!chartDataResponse.ok) {
+                    throw new Error(`HTTP error! status: ${chartDataResponse.status}`);
+                }
+                const chartData = await chartDataResponse.json();
+
+                const targetTimestampsMap = new Map();
+                chartData.lines.forEach(line => {
+                    if (line.data && line.data.length > 0) {
+                        // Get the last data point's timestamp (which is the prediction target time)
+                        const lastDataPointTimestamp = line.data[line.data.length - 1].timestamp;
+                        // Map the line's label to its target timestamp
+                        targetTimestampsMap.set(line.label, lastDataPointTimestamp);
+                    }
+                });
+
+                const predictionItems = [
+                    { label: 'Актуальная цена', value: formatPrice(latestPredictionsData.actual_price), api_key: 'actual_price', target_timestamp_label: 'Актуальная цена' },
+                    { label: 'Прогноз 15м', value: formatPrice(latestPredictionsData.prediction_15min), api_key: 'prediction_15min', target_timestamp_label: 'Прогноз 15м' },
+                    { label: 'Прогноз 1ч', value: formatPrice(latestPredictionsData.prediction_1hour), api_key: 'prediction_1hour', target_timestamp_label: 'Прогноз 1ч' },
+                    { label: 'Прогноз 4ч', value: formatPrice(latestPredictionsData.prediction_4hour), api_key: 'prediction_4hour', target_timestamp_label: 'Прогноз 4ч' },
+                    { label: 'Прогноз 1д', value: formatPrice(latestPredictionsData.prediction_1day), api_key: 'prediction_1day', target_timestamp_label: 'Прогноз 1д' },
+                    { label: 'Прогноз 1н', value: formatPrice(latestPredictionsData.prediction_1week), api_key: 'prediction_1week', target_timestamp_label: 'Прогноз 1н' },
+                    { label: 'Maestro 1д', value: formatPrice(latestPredictionsData.maestro_1d_prediction), api_key: 'maestro_1d_prediction', target_timestamp_label: 'Прогноз Maestro 1д' },
+                    { label: 'Maestro 4ч', value: formatPrice(latestPredictionsData.maestro_4h_prediction), api_key: 'maestro_4h_prediction', target_timestamp_label: 'Прогноз Maestro 4ч' },
+                    { label: 'Maestro 1ч', value: formatPrice(latestPredictionsData.maestro_1h_prediction), api_key: 'maestro_1h_prediction', target_timestamp_label: 'Прогноз Maestro 1ч' }
+                ];
+
+                let htmlContent = `
+                    <div class="col-span-full text-sm text-gray-500 mb-2">Обновлено: ${formatTimestamp(latestPredictionsData.timestamp)}</div>
+                    <div class="col-span-full grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                `;
+
+                predictionItems.forEach(item => {
+                    const targetTimestamp = targetTimestampsMap.get(item.target_timestamp_label);
+                    htmlContent += `
+                        <div class="bg-gray-50 p-4 rounded-lg border border-gray-200">
+                            <div class="text-sm font-medium text-gray-600">${item.label}</div>
+                            <div class="text-lg font-bold text-gray-900 mt-1">${item.value}</div>
+                            <div class="text-xs text-gray-500 mt-1">${formatPredictionTimestamp(targetTimestamp)}</div>
+                        </div>
+                    `;
+                });
+                htmlContent += `</div>`; // Close the inner grid div
+                contentDiv.innerHTML = htmlContent;
+
+            } catch (error) {
+                console.error('Error fetching latest prediction or chart data:', error);
+                contentDiv.innerHTML = '<p class="col-span-full text-center py-4 text-red-600">Не удалось загрузить последний прогноз или данные графика.</p>';
+            }
+        };
+
+        // Removed updateModelStatus function
+
+        // Global variable to store chart data and traces
+        let chartData = [];
+        let plotlyLayout = {};
+        let initialTraces = []; // Stores all line traces (predictions + actual price line)
+        let candlestickTrace = {}; // Stores the candlestick trace for actual price
+
+        // Variables to store current chart zoom and pan state
+        let currentXRange = null;
+        let currentYRange = null;
+
+        // Global variables for prediction history pagination
+        let allPredictionHistory = [];
+        let currentPage = 1;
+        const itemsPerPage = 10; // Maximum 10 predictions per page (changed from 30)
+
+        // Key for localStorage
+        const LOCAL_STORAGE_KEY = 'bitcoinChartSettings';
+
+        // Function to save chart settings to localStorage
+        const saveChartSettings = () => {
+            const settings = {
+                isLineMode: document.getElementById('chartTypeToggle').checked,
+                lineSettings: initialTraces.map(trace => ({
+                    originalName: trace.originalName,
+                    color: trace.line.color,
+                    dash: trace.line.dash,
+                    width: trace.line.width,
+                    userControlledVisibility: trace.userControlledVisibility
+                })),
+                xRange: currentXRange,
+                yRange: currentYRange
+            };
+            localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(settings));
+        };
+
+        // Function to load chart settings from localStorage
+        const loadChartSettings = () => {
+            const savedSettings = localStorage.getItem(LOCAL_STORAGE_KEY);
+            if (savedSettings) {
+                return JSON.parse(savedSettings);
+            }
+            return null;
+        };
+
+        // Function to filter data to remove consecutive duplicates for a smoother line
+        const filterDuplicatePoints = (data) => {
+            if (!data || data.length === 0) {
+                return [];
+            }
+            const filteredData = [data[0]];
+            for (let i = 1; i < data.length; i++) {
+                if (data[i].value !== data[i-1].value) {
+                    filteredData.push(data[i]);
+                }
+            }
+            return filteredData;
+        };
+
+        // Function to render the chart based on current mode
+        const renderChart = (isLineMode) => {
+            const chartDiv = document.getElementById('priceChart');
+            const tracesToRender = [];
+
+            // Get current layout and update with saved ranges if available
+            const currentLayout = { ...plotlyLayout };
+
+            // Apply saved zoom/pan state if available
+            if (currentXRange) {
+                currentLayout.xaxis.range = currentXRange;
+            }
+            if (currentYRange) {
+                currentLayout.yaxis.range = currentYRange;
+            } else {
+                // If no Y range saved, enable autorange for Y axis
+                currentLayout.yaxis.autorange = true;
+            }
+
+            // Set hovermode dynamically based on user request
+            currentLayout.hovermode = 'closest';
+
+            // Process candlestick trace: it's ONLY visible in candlestick mode
+            if (candlestickTrace.x && candlestickTrace.x.length > 0) {
+                tracesToRender.push({
+                    ...candlestickTrace,
+                    visible: !isLineMode, // Candlestick trace visible only if NOT line mode
+                    hoverinfo: 'text', // Ensure custom hovertemplate works
+                    hoverlabel: { opacity: 0 } // Make candlestick tooltip completely transparent
+                });
+            }
+
+            // Add other traces (predictions + actual price line)
+            initialTraces.forEach(trace => {
+                const newTrace = { ...trace }; // Create a mutable copy
+
+                if (newTrace.originalName === 'Актуальная цена') {
+                    // This is the 'Актуальная цена' LINE trace.
+                    // It should always be present in the legend (visible true),
+                    // but its line itself should be hidden in candlestick mode.
+                    newTrace.name = 'Актуальная цена'; // Keep name consistent for legend
+                    newTrace.visible = (newTrace.userControlledVisibility !== false); // Always visible in legend if not user-disabled
+                    newTrace.line.opacity = isLineMode ? 1 : 0; // Opacity 1 in line mode, 0 in candle mode
+                    // For 'Актуальная цена' line, set tooltip opacity to 1 in both modes
+                    newTrace.hoverlabel.bgcolor = hexToRgba(newTrace.line.color, 1);
+                } else {
+                    // For all other prediction traces, visibility depends solely on user control
+                    newTrace.visible = (newTrace.userControlledVisibility !== false);
+                    newTrace.name = newTrace.originalName;
+                    // For prediction lines, set tooltip opacity to 1
+                    newTrace.hoverlabel.bgcolor = hexToRgba(newTrace.line.color, 1);
+                }
+                // Change mode to 'lines' for performance
+                newTrace.mode = 'lines';
+                tracesToRender.push(newTrace);
+            });
+
+            // Rangeslider and selector are always hidden as per previous user request.
+            currentLayout.xaxis.rangeslider = { visible: false };
+            currentLayout.xaxis.rangeselector = { visible: false };
+
+    // Set initial chart mode based on toggle state
+    Plotly.newPlot(chartDiv, tracesToRender, currentLayout, { responsive: true, displayModeBar: false, scrollZoom: true })
+        .then(gd => {
+            // **IMPORTANT**: Get the actual rendered x-axis range immediately after plotting
+            // This ensures currentXRange is always up-to-date with the priceChart's initial render state
+            currentXRange = gd.layout.xaxis.range;
+
+            // --- НОВАЯ СТРОКА: ВОССТАНОВЛЕНИЕ МАСШТАБА ---
+            const savedLayout = restoreZoomState();
+            if (Object.keys(savedLayout).length > 0) {
+                Plotly.relayout(chartDiv, savedLayout);
+            }
+            // --- КОНЕЦ НОВОЙ СТРОКИ ---
+
+            // Attach relayout listener AFTER chart is initially plotted
+            gd.on('plotly_relayout', (eventdata) => {
+                console.log("Price Chart Relayout Event:", eventdata); // Debugging
+                let mainChartXRange = null;
+                if (eventdata['xaxis.range[0]'] && eventdata['xaxis.range[1]']) {
+                    mainChartXRange = [eventdata['xaxis.range[0]'], eventdata['xaxis.range[1]']];
+                    currentXRange = mainChartXRange; // Update saved range
+                } else if (eventdata['xaxis.autorange']) {
+                    currentXRange = null; // Clear saved range if autorange
+                }
+
+                if (eventdata['yaxis.range[0]'] && eventdata['yaxis.range[1]']) {
+                    currentYRange = [eventdata['yaxis.range[0]'], eventdata['yaxis.range[1]']];
+                } else if (eventdata['yaxis.autorange']) {
+                     currentYRange = null;
+                }
+
+                saveChartSettings(); // Save settings on zoom/pan
+            });
+
+            updateSignals();
+        });
+
+            // Update chart type label
+            document.getElementById('chartTypeLabel').textContent = isLineMode ? 'Линия' : 'Свечи';
+            saveChartSettings(); // Save settings when chart type changes
+        };
+
+        // Function to render the history table for the current page
+        const renderHistoryTable = (page) => {
+            const historyTableBody = document.getElementById('history-table-body');
+            const pageInfo = document.getElementById('pageInfo');
+            const prevPageBtn = document.getElementById('prevPageBtn');
+            const nextPageBtn = document.getElementById('nextPageBtn');
+
+            // Clear previous content
+            historyTableBody.innerHTML = '';
+
+            if (allPredictionHistory.length === 0) {
+                historyTableBody.innerHTML = '<tr><td colspan="10" class="text-center py-4 message-gray">История прогнозов пуста.</td></tr>'; // Adjusted colspan
+                pageInfo.textContent = 'Страница 0 из 0';
+                prevPageBtn.disabled = true;
+                nextPageBtn.disabled = true;
+                return;
+            }
+
+            const totalPages = Math.ceil(allPredictionHistory.length / itemsPerPage);
+            currentPage = Math.max(1, Math.min(page, totalPages)); // Ensure currentPage is within valid bounds
+
+            const startIndex = (currentPage - 1) * itemsPerPage;
+            const endIndex = Math.min(startIndex + itemsPerPage, allPredictionHistory.length);
+            const paginatedData = allPredictionHistory.slice(startIndex, endIndex);
+
+            let historyHtml = '';
+            paginatedData.forEach((entry, index) => {
+                const rowClass = (index % 2 === 0) ? 'bg-white' : 'bg-gray-50';
+                historyHtml += `
+                    <tr class="${rowClass} hover:bg-gray-100 transition-colors duration-200">
+                        <td class="px-4 py-3 whitespace-nowrap text-sm text-gray-700">${formatTimestamp(entry.timestamp)}</td>
+                        <td class="px-4 py-3 whitespace-nowrap text-sm text-gray-900 font-semibold">${formatPrice(entry.actual_price)}</td>
+                        <td class="px-4 py-3 whitespace-nowrap text-sm text-gray-700">${formatPrice(entry.prediction_15min)}</td>
+                        <td class="px-4 py-3 whitespace-nowrap text-sm text-gray-700">${formatPrice(entry.prediction_1hour)}</td>
+                        <td class="px-4 py-3 whitespace-nowrap text-sm text-gray-700">${formatPrice(entry.prediction_4hour)}</td>
+                        <td class="px-4 py-3 whitespace-nowrap text-sm text-gray-700">${formatPrice(entry.prediction_1day)}</td>
+                        <td class="px-4 py-3 whitespace-nowrap text-sm text-gray-700">${formatPrice(entry.prediction_1week)}</td>
+                        <td class="px-4 py-3 whitespace-nowrap text-sm text-gray-900 font-medium">${formatPrice(entry.maestro_1d_prediction)}</td>
+                        <td class="px-4 py-3 whitespace-nowrap text-sm text-gray-900 font-medium">${formatPrice(entry.maestro_4h_prediction)}</td>
+                        <td class="px-4 py-3 whitespace-nowrap text-sm text-gray-900 font-medium">${formatPrice(entry.maestro_1h_prediction)}</td>
+                        <!-- Removed "После обучения" column -->
+                    </tr>
+                `;
+            });
+            historyTableBody.innerHTML = historyHtml;
+
+            // Update pagination info
+            pageInfo.textContent = `Страница ${currentPage} из ${totalPages}`;
+            prevPageBtn.disabled = (currentPage === 1);
+            nextPageBtn.disabled = (currentPage === totalPages);
+        };
+
+        // Event handler for previous page button
+        const goToPreviousPage = () => {
+            if (currentPage > 1) {
+                renderHistoryTable(currentPage - 1);
+            }
+        };
+
+        // Event handler for next page button
+        const goToNextPage = () => {
+            const totalPages = Math.ceil(allPredictionHistory.length / itemsPerPage);
+            if (currentPage < totalPages) {
+                renderHistoryTable(currentPage + 1);
+            }
+        };
+
+        // Function to fetch and display prediction history table and chart
+        const updatePredictionHistory = async () => {
+            const historyTableBody = document.getElementById('history-table-body');
+            const chartDiv = document.getElementById('priceChart');
+            const chartMessage = document.getElementById('chart-message'); // Unified chart message element
+            const lineSettingsDiv = document.getElementById('lineSettings');
+            const chartTypeToggle = document.getElementById('chartTypeToggle');
+            const lineSettingsContent = document.getElementById('lineSettingsContent');
+            const lineSettingsHeader = document.getElementById('lineSettingsHeader');
+            const fullscreenToggleBtn = document.getElementById('fullscreenToggleBtn');
+            const fullscreenIcon = document.getElementById('fullscreenIcon');
+            // The icon is now a direct child of collapsible-header
+            const lineSettingsIcon = lineSettingsHeader.querySelector('.collapsible-icon');
+
+
+            // Reset states for table
+            historyTableBody.innerHTML = '<tr><td colspan="10" class="text-center py-4 message-gray">Загрузка истории прогнозов...</td></tr>'; // Adjusted colspan
+
+            // Reset states for chart messages
+            chartDiv.innerHTML = ''; // Clear previous chart
+            chartMessage.classList.add('hidden'); // Hide all chart messages initially
+            chartMessage.textContent = ''; // Clear text content
+            chartMessage.classList.remove('font-medium'); // Ensure font-medium is removed for loading/error messages
+
+
+            lineSettingsDiv.innerHTML = ''; // Clear previous controls
+            // Ensure settings are collapsed by default on reload
+            lineSettingsContent.classList.remove('expanded');
+            lineSettingsIcon.classList.remove('rotated');
+
+
+            try {
+                // --- Update History Table ---
+                const historyResponse = await fetch('/predictions/history');
+                if (!historyResponse.ok) {
+                    throw new Error(`HTTP error! status: ${historyResponse.status}`);
+                }
+                const fetchedHistoryData = await historyResponse.json();
+
+                // Sort and store all history data
+                fetchedHistoryData.sort((a, b) => b.timestamp - a.timestamp); // Sort descending for table
+                allPredictionHistory = fetchedHistoryData; // Store globally
+
+                // Render the first page of the table
+                renderHistoryTable(1);
+
+                // --- Update Interactive Chart ---
+                chartMessage.classList.remove('hidden'); // Show loading message
+                chartMessage.textContent = 'Загрузка графика...';
+                chartMessage.classList.remove('text-red-600');
+                chartMessage.classList.add('message-gray');
+                chartMessage.classList.remove('font-medium'); // Ensure font-medium is removed for loading message
+
+
+                const chartDataResponse = await fetch('/chart/data');
+                if (!chartDataResponse.ok) {
+                    if (chartDataResponse.status === 404) {
+                        chartMessage.textContent = 'Недостаточно данных с меткой "после обучения" для построения графика.';
+                        chartMessage.classList.remove('text-red-600');
+                        chartMessage.classList.add('message-gray');
+                        chartMessage.classList.remove('font-medium'); // Ensure font-medium is removed for 404 message
+                    } else {
+                        throw new Error(`HTTP error! status: ${chartDataResponse.status}`);
+                    }
+                } else {
+                    chartData = await chartDataResponse.json(); // Store response globally
+
+                    if (!chartData || !chartData.lines || chartData.lines.length === 0) {
+                        chartMessage.textContent = 'Недостаточно данных для построения графика.';
+                        chartMessage.classList.remove('text-red-600');
+                        chartMessage.classList.add('message-gray'); // Changed from chartData.classList.add
+                        chartMessage.classList.remove('font-medium'); // Ensure font-medium is removed for insufficient data message
+                        return;
+                    }
+
+                    chartMessage.classList.add('hidden'); // Hide loading message on success
+                    chartMessage.classList.remove('font-medium'); // Remove font-medium when hiding the message
+
+                    // MODIFIED: Initialize currentXRange with initial chart data range
+                    currentXRange = [chartData.x_min, chartData.x_max];
+
+                    // Prepare Plotly traces
+                    initialTraces = []; // Reset initialTraces for line chart controls
+                    candlestickTrace = {}; // Reset candlestick trace
+
+                    // Find actual_price, open, high, low lines from the fetched data
+                    const actualPriceLineData = chartData.lines.find(line => line.label === 'Актуальная цена')?.data || [];
+                    const actualOpenLineData = chartData.lines.find(line => line.label === 'Open цена')?.data || [];
+                    const actualHighLineData = chartData.lines.find(line => line.label === 'High цена')?.data || [];
+                    const actualLowLineData = chartData.lines.find(line => line.label === 'Low цена')?.data || [];
+                    // Assume 'Volume' line will be present in chartData.lines if backend provides it
+                    const volumeLineData = chartData.lines.find(line => line.label === 'Volume')?.data || [];
+
+
+                    // Create a map of timestamp to OHLC values for quick lookup for the 'Актуальная цена' line
+                    const ohlcDataMap = new Map();
+                    actualPriceLineData.forEach(priceEntry => {
+                        const timestamp = priceEntry.timestamp;
+                        const openEntry = actualOpenLineData.find(d => d.timestamp === timestamp);
+                        const highEntry = actualHighLineData.find(d => d.timestamp === timestamp);
+                        const lowEntry = actualLowLineData.find(d => d.timestamp === timestamp);
+                        const volumeEntry = volumeLineData.find(d => d.timestamp === timestamp);
+
+
+                        if (openEntry && highEntry && lowEntry) {
+                            ohlcDataMap.set(timestamp, {
+                                open: openEntry.value,
+                                high: highEntry.value,
+                                low: lowEntry.value,
+                                close: priceEntry.value, // Actual price is the close
+                                volume: volumeEntry ? volumeEntry.value : null
+                            });
+                        }
+                    });
+
+                    // If we have all necessary data for candlestick, create the trace
+                    if (actualPriceLineData.length > 0 && actualOpenLineData.length > 0 && actualHighLineData.length > 0 && actualLowLineData.length > 0) {
+                         // Prepare customdata for candlestick tooltip
+                         const candlestickCustomData = [];
+                         const filteredX = [];
+                         const filteredOpen = [];
+                         const filteredHigh = [];
+                         const filteredLow = [];
+                         const filteredClose = [];
+
+                         actualPriceLineData.forEach((priceEntry, index) => {
+                             const open = actualOpenLineData[index]?.value;
+                             const high = actualHighLineData[index]?.value;
+                             const low = actualLowLineData[index]?.value;
+                             const close = priceEntry.value; // actual_price is 'close'
+                             const openTime = new Date(priceEntry.timestamp);
+                             // User requested to show "close time" as "open time - 15 minutes"
+                             const closeTime = new Date(openTime.getTime() - 15 * 60 * 1000);
+                             const volume = ohlcDataMap.get(priceEntry.timestamp)?.volume; // Get volume from map
+
+
+                             // Only add to customdata and filtered arrays if open, high, low, close are valid numbers
+                             if (open !== null && open !== undefined && !isNaN(open) &&
+                                 high !== null && high !== undefined && !isNaN(high) &&
+                                 low !== null && low !== undefined && !isNaN(low) &&
+                                 close !== null && close !== undefined && !isNaN(close)) {
+
+                                 // Calculate price change and percentage change for the candlestick
+                                 const prevClose = index > 0 ? actualPriceLineData[index - 1].value : close; // Use current close if no prev
+                                 const change = close - prevClose;
+                                 const percentageChange = (prevClose !== 0) ? (change / prevClose) * 100 : 0;
+                                 const changeText = `${change > 0 ? '+' : ''}${change.toFixed(1)} USDT (${percentageChange > 0 ? '+' : ''}${percentageChange.toFixed(2)}%)`;
+
+
+                                 candlestickCustomData.push([
+                                     changeText, // customdata[0]
+                                     formatPriceForDisplay(open), // customdata[1]
+                                     formatPriceForDisplay(high), // customdata[2]
+                                     formatPriceForDisplay(close), // customdata[3]
+                                     formatPriceForDisplay(low), // customdata[4]
+                                     closeTime.toLocaleString('ru-RU', { // customdata[5]
+                                        day: '2-digit',
+                                        month: '2-digit',
+                                        year: 'numeric',
+                                        hour: '2-digit',
+                                        minute: '2-digit',
+                                        hour12: false,
+                                        timeZone: 'UTC'
+                                    }) + ' UTC',
+                                    volume !== null && volume !== undefined ? volume.toLocaleString('ru-RU') + ' BTC' : 'N/A' // customdata[6] - Volume in BTC
+                                 ]);
+
+                                 filteredX.push(priceEntry.timestamp);
+                                 filteredOpen.push(open);
+                                 filteredHigh.push(high);
+                                 filteredLow.push(low);
+                                 filteredClose.push(close);
+                             }
+                         });
+
+
+                         candlestickTrace = {
+                             x: filteredX,
+                             open: filteredOpen,
+                             high: filteredHigh,
+                             low: filteredLow,
+                             close: filteredClose,
+                             type: 'candlestick',
+                             name: 'Свечи', // Changed from 'Актуальная цена (свечи)' to 'Свечи'
+                             increasing: {line: {color: '#2ca02c'}, fillcolor: '#2ca02c'}, // Green for increasing
+                             decreasing: {line: {color: '#d62728'}, fillcolor: '#d62728'}, // Red for decreasing
+                             visible: false, // Hidden by default, activated by toggle
+                             hoverinfo: 'text', // Changed from 'skip' to 'text' to enable custom template
+                             customdata: candlestickCustomData, // Add customdata
+                             // MODIFIED: Make values bold, labels not bold, add time, add Volume
+                             hovertemplate: `<b>%{customdata[0]}</b><br>Open: <b>%{customdata[1]}</b><br>High: <b>%{customdata[2]}</b><br>Low: <b>%{customdata[4]}</b><br>Close: <b>%{customdata[3]}</b><br>Vol: <b>%{customdata[6]}</b><br>Время закрытия: %{customdata[5]}<extra></extra>`, // Use customdata[5] for close time, customdata[6] for Volume
+                             hoverlabel: {
+                                 bgcolor: hexToRgba('#1f77b4', 0.7), // Using actual_price color with transparency for candlestick
+                                 font: { color: 'white' },
+                                 opacity: 0 // Set candlestick tooltip opacity to 0
+                             }
+                         };
+                    }
+
+                    // Populate initialTraces with all line traces (predictions + actual price line)
+                    chartData.lines.forEach(line => {
+                        // Skip the OHLC lines that are only for candlestick and the candlestick trace itself
+                        // Also skip 'Volume' line as it's handled separately as a bar chart
+                        if (!['Open цена', 'High цена', 'Low цена', 'Актуальная цена (свечи)', 'Volume'].includes(line.label)) {
+
+                            // Calculate price change and percentage change for the actual price line tooltip
+                            let customDataArray = [];
+                            if (line.label === 'Актуальная цена') {
+                                const filteredDataForLine = filterDuplicatePoints(line.data); // Filter based on 'value'
+                                customDataArray = filteredDataForLine.map((d, index) => {
+                                    const ohlc = ohlcDataMap.get(d.timestamp);
+                                    let changeText = '';
+                                    if (ohlc) {
+                                        const prevClose = index > 0 ? filterDuplicatePoints(line.data)[index - 1].value : ohlc.close;
+                                        const change = ohlc.close - prevClose;
+                                        const percentageChange = (prevClose !== 0) ? (change / prevClose) * 100 : 0;
+                                        changeText = `${change > 0 ? '+' : ''}${change.toFixed(1)} USDT (${percentageChange > 0 ? '+' : ''}${percentageChange.toFixed(2)}%)`;
+                                    }
+                                    const openTime = new Date(d.timestamp);
+                                    // User requested to show "close time" as "open time - 15 minutes"
+                                    const closeTime = new Date(openTime.getTime() - 15 * 60 * 1000);
+                                    const volume = ohlc ? ohlc.volume : null; // Get volume from ohlcDataMap
+                                    return [
+                                        changeText,
+                                        formatPriceForDisplay(ohlc ? ohlc.open : null),
+                                        formatPriceForDisplay(ohlc ? ohlc.high : null),
+                                        formatPriceForDisplay(ohlc ? ohlc.close : d.value), // The close price is based on the actual price
+                                        formatPriceForDisplay(ohlc ? ohlc.low : null),
+                                        closeTime.toLocaleString('ru-RU', {
+                                            day: '2-digit',
+                                            month: '2-digit',
+                                            year: 'numeric',
+                                            hour: '2-digit',
+                                            minute: '2-digit',
+                                            hour12: false,
+                                            timeZone: 'UTC'
+                                        }) + ' UTC', // Formatted close time
+                                        volume !== null && volume !== undefined ? volume.toLocaleString('ru-RU') + ' BTC' : 'N/A' // Volume in BTC
+                                    ];
+                                });
+                            } else {
+                                // For prediction lines, the 'x' value (d.timestamp) is already the close time from the backend
+                                // No change needed here as the backend timestamp for predictions already represents the target "close" time.
+                                customDataArray = line.data.map(d => [
+                                    formatPriceForDisplay(d.value),
+                                    new Date(d.timestamp).toLocaleString('ru-RU', {
+                                        day: '2-digit',
+                                        month: '2-digit',
+                                        year: 'numeric',
+                                        hour: '2-digit',
+                                        minute: '2-digit',
+                                        hour12: false,
+                                        timeZone: 'UTC'
+                                    }) + ' UTC' // Formatted close time
+                                ]);
+                            }
+
+
+                            const trace = {
+                                x: line.data.map(d => d.timestamp),
+                                y: line.data.map(d => d.value),
+                                mode: 'lines', // Changed from 'lines+markers' to 'lines' for performance
+                                name: line.label,
+                                originalName: line.label, // Store original name for identification
+                                line: {
+                                    color: line.color,
+                                    width: line.linewidth,
+                                    // Set all lines to 'solid' by default
+                                    dash: 'solid',
+                                },
+                                marker: {
+                                    size: line.markersize,
+                                    symbol: line.marker,
+                                },
+                                visible: true, // Initially all lines are visible
+                                userControlledVisibility: true, // Track individual toggle state for controls
+                                // Default hovertemplate for prediction lines
+                                // Ensure only value is bold, add time
+                                customdata: customDataArray,
+                                // Updated to include volume for 'Актуальная цена' line
+                                hovertemplate: `${line.label === 'Актуальная цена' ? `<b>%{customdata[0]}</b><br>Open: <b>%{customdata[1]}</b><br>High: <b>%{customdata[2]}</b><br>Low: <b>%{customdata[4]}</b><br>Close: <b>%{customdata[3]}</b><br>Vol: <b>%{customdata[6]}</b><br>Время закрытия: %{customdata[5]}` : `${line.label}: <b>%{customdata[0]}</b><br>Время закрытия: %{customdata[1]}`}<extra></extra>`, // Updated to use customdata for time
+                                hoverlabel: { // Set hoverlabel for each trace dynamically
+                                    bgcolor: hexToRgba(line.color, 1), // Set tooltip opacity to 1
+                                    font: { color: 'white' }
+                                }
+                            };
+
+                            // Set default linewidth for Maestro models to 2px (as per current frontend logic)
+                            if (line.label.includes('Maestro')) {
+                                trace.line.width = 2;
+                            }
+                            // Explicitly set Maestro 1ч color to #8B008B (as per backend)
+                            if (line.label === 'Прогноз Maestro 1ч') {
+                                trace.line.color = '#8B008B';
+                                trace.hoverlabel.bgcolor = hexToRgba('#8B008B', 1);
+                            }
+
+                            // Apply filtering and customdata/hovertemplate for 'Актуальная цена' line
+                            if (line.label === 'Актуальная цена') {
+                                const filteredDataForLine = filterDuplicatePoints(line.data); // Filter based on 'value'
+                                trace.x = filteredDataForLine.map(d => d.timestamp);
+                                trace.y = filteredDataForLine.map(d => d.value);
+                                trace.visible = chartTypeToggle.checked;
+                            }
+
+                            initialTraces.push(trace);
+                        }
+                    });
+
+plotlyLayout = {
+    title: {
+        text: '', // Chart title removed
+        font: { size: 18, family: 'Roboto, sans-serif' }
+    },
+    xaxis: {
+        title: {
+            text: chartData.xlabel,
+            font: { size: 14, family: 'Roboto, sans-serif' }
+        },
+        type: 'date',
+        range: [chartData.x_min, chartData.x_max],
+        rangeslider: { visible: false }, // Removed range slider
+        rangeselector: { visible: false } // Removed range selector buttons
+    },
+    yaxis: {
+        title: {
+            text: chartData.ylabel,
+            font: { size: 14, family: 'Roboto, sans-serif' }
+        },
+        autorange: true,
+        fixedrange: false // Allow y-axis scaling
+    },
+    hovermode: 'closest', // Show only one tooltip, closest to cursor
+    margin: { l: 60, r: 0, t: 30, b: 150 }, /* Decreased top margin for tooltip placement */
+    dragmode: 'pan', // Switched to pan mode for chart movement
+    hoverlabel: { // Added: General tooltip settings (only for border)
+        bordercolor: '#e5e7eb', // Thin border
+        // bgcolor and font.color are now set for each trace separately
+    },
+    legend: {
+        orientation: 'h', // Горизонтальный список
+        yanchor: 'top',
+        y: -0.15, // Под графиком
+        xanchor: 'center',
+        x: 0.5,
+        traceorder: 'normal', // Обычный порядок, без изменений размеров
+        tracegroupgap: 20, // Увеличение межстрочного интервала (вертикального расстояния между строками)
+        valign: 'middle' // Вертикальное выравнивание текста по центру относительно иконки
+    }
+};
+
+                    // Load saved settings and apply them
+                    const savedSettings = loadChartSettings();
+                    if (savedSettings) {
+                        chartTypeToggle.checked = savedSettings.isLineMode;
+                        savedSettings.lineSettings.forEach(savedLine => {
+                            const traceToUpdate = initialTraces.find(t => t.originalName === savedLine.originalName);
+                            if (traceToUpdate) {
+                                traceToUpdate.line.color = savedLine.color;
+                                traceToUpdate.line.dash = savedLine.dash;
+                                traceToUpdate.line.width = savedLine.width;
+                                traceToUpdate.userControlledVisibility = savedLine.userControlledVisibility;
+                                traceToUpdate.hoverlabel.bgcolor = hexToRgba(savedLine.color, 1); // Apply saved color to tooltip
+                            }
+                        });
+                        currentXRange = savedSettings.xRange;
+                        currentYRange = savedSettings.yRange;
+                    }
+
+                    // Render chart with loaded settings
+                    renderChart(chartTypeToggle.checked);
+
+                    // Add event listener for the chart type toggle
+                    chartTypeToggle.removeEventListener('change', handleChartTypeToggle); // Prevent duplicate listeners
+                    chartTypeToggle.addEventListener('change', handleChartTypeToggle);
+
+                    // Generate controls for each line (including 'Актуальная цена' line)
+                    lineSettingsDiv.innerHTML = ''; // Clear previous controls
+initialTraces.forEach((line) => {
+    const controlGroup = document.createElement('div');
+    controlGroup.className = 'control-group';
+    controlGroup.innerHTML = `
+        <input type="color" id="color-${line.originalName.replace(/\s/g, '-')}" data-line-name="${line.originalName}" value="${line.line.color}" class="control-input color-picker">
+        <select id="linestyle-${line.originalName.replace(/\s/g, '-')}" data-line-name="${line.originalName}" class="control-input select-style w-16">
+            <option value="solid" ${line.line.dash === 'solid' ? 'selected' : ''}>\u2500\u2500\u2500</option>
+            <option value="dash" ${line.line.dash === 'dash' ? 'selected' : ''}>\u2500 \u2500 \u2500</option>
+            <option value="dot" ${line.line.dash === 'dot' ? 'selected' : ''}>\u2022 \u2022 \u2022</option>
+            <option value="dashdot" ${line.line.dash === 'dashdot' ? 'selected' : ''}>\u2500 \u2022 \u2500</option>
+        </select>
+        <select id="linewidth-${line.originalName.replace(/\s/g, '-')}" data-line-name="${line.originalName}" class="control-input select-style w-16">
+            <option value="1" ${line.line.width === 1 ? 'selected' : ''}>1px</option>
+            <option value="2" ${line.line.width === 2 ? 'selected' : ''}>2px</option>
+            <option value="3" ${line.line.width === 3 ? 'selected' : ''}>3px</option>
+            <option value="4" ${line.line.width === 4 ? 'selected' : ''}>4px</option>
+        </select>
+        <label class="toggle-switch">
+            <input type="checkbox" id="visibility-${line.originalName.replace(/\s/g, '-')}" data-line-name="${line.originalName}" ${line.userControlledVisibility !== false ? 'checked' : ''}>
+            <span class="slider"></span>
+        </label>
+        <span class="control-label">${line.originalName}</span>
+    `;
+    lineSettingsDiv.appendChild(controlGroup);
+
+    // Add event listeners for controls, using line.originalName to find the trace
+    document.getElementById(`visibility-${line.originalName.replace(/\s/g, '-')}`).addEventListener('change', (e) => {
+        const lineNameToUpdate = e.target.dataset.lineName;
+        const traceToUpdate = initialTraces.find(t => t.originalName === lineNameToUpdate);
+        if (traceToUpdate) {
+            traceToUpdate.userControlledVisibility = e.target.checked; // Store individual preference
+            renderChart(chartTypeToggle.checked);
+            saveChartSettings(); // Save settings on change
+        }
+    });
+
+    document.getElementById(`color-${line.originalName.replace(/\s/g, '-')}`).addEventListener('input', (e) => {
+        const lineNameToUpdate = e.target.dataset.lineName;
+        const traceToUpdate = initialTraces.find(t => t.originalName === lineNameToUpdate);
+        if (traceToUpdate) {
+            traceToUpdate.line.color = e.target.value;
+            // Also update hoverlabel bgcolor to reflect new color with transparency
+            traceToUpdate.hoverlabel.bgcolor = hexToRgba(e.target.value, 1); // Set tooltip opacity to 1
+            renderChart(chartTypeToggle.checked);
+            saveChartSettings(); // Save settings on change
+        }
+    });
+
+    document.getElementById(`linestyle-${line.originalName.replace(/\s/g, '-')}`).addEventListener('change', (e) => {
+        const lineNameToUpdate = e.target.dataset.lineName;
+        const traceToUpdate = initialTraces.find(t => t.originalName === lineNameToUpdate);
+        if (traceToUpdate) {
+            traceToUpdate.line.dash = e.target.value;
+            renderChart(chartTypeToggle.checked);
+            saveChartSettings(); // Save settings on change
+        }
+    });
+
+    document.getElementById(`linewidth-${line.originalName.replace(/\s/g, '-')}`).addEventListener('change', (e) => {
+        const lineNameToUpdate = e.target.dataset.lineName;
+        const traceToUpdate = initialTraces.find(t => t.originalName === lineNameToUpdate);
+        if (traceToUpdate) {
+            traceToUpdate.line.width = parseFloat(e.target.value);
+            renderChart(chartTypeToggle.checked);
+            saveChartSettings(); // Save settings on change
+        }
+    });
+});
+
+// Динамическая строгая градация для lineSettings
+const updateGridCols = () => {
+    const container = document.getElementById('lineSettings');
+    const containerWidth = container.offsetWidth;
+    const minBlockWidth = 300; // Синхронизируйте с min-width в CSS
+    const gap = 16; // gap-x-4 = 1rem = 16px
+    const cols3Width = 3 * minBlockWidth + 2 * gap;
+    const cols2Width = 2 * minBlockWidth + gap;
+    let cols = 1;
+    if (containerWidth >= cols3Width) {
+        cols = 3;
+    } else if (containerWidth >= cols2Width) {
+        cols = 2;
+    }
+    container.classList.remove('grid-cols-1', 'grid-cols-2', 'grid-cols-3');
+    container.classList.add(`grid-cols-${cols}`);
+};
+updateGridCols(); // Инициализация
+window.addEventListener('resize', updateGridCols); // Обновление при ресайзе
+
+                    // Add event listener for the collapsible header
+                    lineSettingsHeader.addEventListener('click', () => {
+                        lineSettingsContent.classList.toggle('expanded');
+                        lineSettingsIcon.classList.toggle('rotated');
+                    });
+                }
+
+            } catch (error) {
+                console.error('Error fetching data for history table or chart:', error);
+                historyTableBody.innerHTML = '<tr><td colspan="10" class="text-center py-4 text-red-600">Не удалось загрузить историю прогнозов.</td></tr>'; // Adjusted colspan
+                chartMessage.classList.remove('hidden'); // Show chart error message
+                chartMessage.textContent = 'Не удалось загрузить данные для графика.';
+                chartMessage.classList.add('text-red-600');
+                chartMessage.classList.remove('message-gray');
+                chartMessage.classList.remove('font-medium'); // Ensure font-medium is removed for error message
+            }
+        };
+
+        const handleChartTypeToggle = (e) => {
+            renderChart(e.target.checked);
+            saveChartSettings(); // Save settings on chart type toggle
+        };
+
+        const toggleFullscreen = () => {
+            const chartFullscreenContainer = document.getElementById('chartFullscreenContainer');
+            const fullscreenIcon = document.getElementById('fullscreenIcon');
+
+            // Define the single SVG path for the fullscreen icon (arrows pointing outwards)
+            const fullscreenSvgPath = `<path d="M5 5h4v2H7v2H5V5zm14 0h-4v2h2v2h2V5zM5 19h4v-2H7v-2H5v4zm14 0h-4v-2h2v-2h2v4z"></path>`;
+
+            if (!document.fullscreenElement) {
+                // Enter fullscreen
+                chartFullscreenContainer.requestFullscreen().then(() => {
+                    // Always use the "enter fullscreen" SVG path
+                    fullscreenIcon.innerHTML = fullscreenSvgPath;
+                }).catch(err => {
+                    console.error(`Error attempting to enable fullscreen: ${err.message} (${err.name})`);
+                });
+            } else {
+                // Exit fullscreen
+                document.exitFullscreen().then(() => {
+                    // Always use the "enter fullscreen" SVG path
+                    fullscreenIcon.innerHTML = fullscreenSvgPath;
+                }).catch(err => {
+                    console.error(`Error attempting to exit fullscreen: ${err.message} (${err.name})`);
+                });
+            }
+        };
+
+        // Event listener for fullscreen change
+        document.addEventListener('fullscreenchange', () => {
+            const chartFullscreenContainer = document.getElementById('chartFullscreenContainer');
+            const chartDiv = document.getElementById('priceChart');
+            const topChartControls = document.getElementById('topChartControls'); // Get the topChartControls div
+
+            if (document.fullscreenElement === chartFullscreenContainer) {
+                // Entered fullscreen
+                chartFullscreenContainer.classList.add('fullscreen-active');
+                // Re-render chart to adapt to full screen dimensions using Plotly.relayout
+                Plotly.relayout(chartDiv, { autosize: true, width: null, height: null });
+                // Add fullscreen specific styles to topChartControls
+                topChartControls.classList.add('fullscreen-active-controls');
+            } else {
+                // Exited fullscreen
+                chartFullscreenContainer.classList.remove('fullscreen-active');
+                // Re-render chart to adapt back to normal dimensions using Plotly.relayout
+                Plotly.relayout(chartDiv, {
+                    autosize: false,
+                    width: chartDiv.offsetWidth, // Set to current computed width
+                    height: 650 // Original fixed height
+                });
+                // Remove fullscreen specific styles from topChartControls
+                topChartControls.classList.remove('fullscreen-active-controls');
+            }
+            // Update the visibility of relevant UI elements based on fullscreen state
+            updateFullscreenUIState();
+        });
+
+        // New function to manage UI visibility based on fullscreen state
+        const updateFullscreenUIState = () => {
+            const chartFullscreenContainer = document.getElementById('chartFullscreenContainer');
+            const chartTitle = document.getElementById('chartTitle');
+            const chartControls = document.getElementById('chartControls');
+
+            if (chartFullscreenContainer.classList.contains('fullscreen-active')) {
+                chartTitle.style.display = 'none'; // Hide chart title
+                chartControls.style.display = 'none'; // Hide line settings controls
+            } else {
+                chartTitle.style.display = ''; // Reset to default display
+                chartControls.style.display = ''; // Reset to default display
+            }
+        };
+
+
+        // Сохранение и восстановление масштаба оси Y
+        const saveZoomState = (event) => {
+            // Проверяем, не является ли это событие автоматическим сбросом (autosize)
+            if (event.autosize === true) {
+                console.log('Событие autosize. Масштаб не сохраняется.');
+                return; // Выходим из функции, не сохраняя масштаб
+            }
+
+            // Сохраняем масштаб только при ручном изменении
+            const chartDiv = document.getElementById('priceChart');
+            if (event['yaxis.range[0]'] !== undefined && event['yaxis.range[1]'] !== undefined) {
+                const yRange = [event['yaxis.range[0]'], event['yaxis.range[1]']];
+                localStorage.setItem('chartYAxisRange', JSON.stringify(yRange));
+                console.log('Масштаб оси Y сохранен:', yRange);
+            }
+        };
+
+        const restoreZoomState = () => {
+            const savedRange = localStorage.getItem('chartYAxisRange');
+            if (savedRange) {
+                try {
+                    const yRange = JSON.parse(savedRange);
+                    return { 'yaxis.range': yRange };
+                } catch (e) {
+                    console.error('Ошибка при восстановлении масштаба:', e);
+                }
+            }
+            return {};
+        };
+
+        // Initial data load and setup
+        document.addEventListener('DOMContentLoaded', async () => {
+            const chartDiv = document.getElementById('priceChart');
+
+            // Выполняем асинхронные операции последовательно
+            await updateLatestPrediction();
+            await updatePredictionHistory();
+            await updateSignals();
+            updateFullscreenUIState();
+
+            // Восстанавливаем сохраненный масштаб после инициализации графика
+            const savedLayout = restoreZoomState();
+            if (Object.keys(savedLayout).length > 0) {
+                Plotly.relayout(chartDiv, savedLayout);
+            }
+
+            // Добавляем обработчики событий
+            document.getElementById('prevPageBtn').addEventListener('click', goToPreviousPage);
+            document.getElementById('nextPageBtn').addEventListener('click', goToNextPage);
+            document.getElementById('fullscreenToggleBtn').addEventListener('click', toggleFullscreen);
+
+            // Добавляем новый обработчик для сохранения масштаба
+            chartDiv.on('plotly_relayout', saveZoomState);
+
+            // Устанавливаем интервалы обновления
+            setInterval(updateLatestPrediction, 60 * 1000);
+            setInterval(updatePredictionHistory, 15 * 60 * 1000);
+            setInterval(updateSignals, 15 * 60 * 1000);
+        });
+
+    </script>
+</body>
+</html>
